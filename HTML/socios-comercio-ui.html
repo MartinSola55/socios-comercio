@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Socios Comerciales — Bomberos Voluntarios de San Carlos (RM/COBOL, DOS)</title>
+<style>
+  :root{ --fg:#ffb000; --bg:#000; --page:#14110d; --bezel:#2a2723; }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--page);color:#8a8378;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+  .wrap{max-width:1080px;margin:0 auto;padding:22px 16px 40px}
+  h1{font-size:15px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+     color:#b9b0a1;margin:0 0 2px}
+  .sub{font-size:12.5px;line-height:1.5;margin:0 0 18px;color:#7d766c}
+  .sub code{color:var(--fg);opacity:.85}
+  .bezel{background:var(--bezel);border-radius:14px;padding:20px;
+    box-shadow:inset 0 1px 0 #4a463f, 0 18px 50px rgba(0,0,0,.6);}
+  .crt{position:relative;background:var(--bg);border-radius:6px;overflow:hidden;
+    padding:14px 16px;box-shadow:inset 0 0 70px rgba(0,0,0,.95);}
+  .crt::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.22) 2px 3px);}
+  #screen{font-family:Consolas,"DejaVu Sans Mono","Courier New",monospace;
+    font-size:15px;line-height:1.16;white-space:pre;color:var(--fg);
+    text-shadow:0 0 5px color-mix(in srgb,var(--fg) 55%,transparent);
+    display:block;width:80ch;max-width:100%;margin:0 auto;}
+  #screen .r{background:var(--fg);color:#000;text-shadow:none}
+  #screen .l{opacity:.55}
+  #screen .h{color:#fff;text-shadow:0 0 6px var(--fg)}
+  #screen .b{animation:bl 1s steps(1,end) infinite}
+  #screen .cur{background:var(--fg);color:#000;text-shadow:none;animation:bl .9s steps(1,end) infinite}
+  @keyframes bl{50%{opacity:.15}}
+  .bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+    margin-top:14px;font-size:12px;color:#7d766c}
+  .bar .tag{font-family:Consolas,monospace;color:var(--fg);opacity:.9}
+  .bar select,.bar button{background:#1e1b17;color:#b9b0a1;border:1px solid #3a352e;
+    border-radius:5px;padding:4px 9px;font-size:12px;font-family:inherit;cursor:pointer}
+  .bar button:hover{border-color:#5d564c}
+  .keys{margin-top:16px;font-size:12px;line-height:1.7;color:#6f6961}
+  .keys b{color:#a39a8c;font-weight:600}
+  kbd{font-family:Consolas,monospace;background:#221f1a;border:1px solid #3a352e;
+    border-bottom-width:2px;border-radius:4px;padding:0 5px;color:#c2b8a8;font-size:11px}
+  @media (max-width:900px){ #screen{font-size:11px} .bezel{padding:10px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Socios Comerciales — Bomberos Voluntarios de San Carlos</h1>
+  <p class="sub">Reconstrucción de la interfaz original — RM/COBOL-85 4.10I sobre DOS, terminal 80&times;24.
+     Cada pantalla replica los <code>DISPLAY LINE/POSITION</code> de los fuentes <code>.CBL</code>.
+     Clave de acceso: <code>317495</code> (en <code>CLAVE.CBL</code>). Los 16 programas están simulados.</p>
+
+  <div class="bezel"><div class="crt"><div id="screen"></div></div></div>
+
+  <div class="bar">
+    <span>Programa activo: <span class="tag" id="prog">—</span></span>
+    <span style="margin-left:auto"></span>
+    <label>Fósforo
+      <select id="phos">
+        <option value="#ffb000">Ámbar</option>
+        <option value="#33ff33">Verde</option>
+        <option value="#d6d6d6">Blanco</option>
+      </select>
+    </label>
+    <button id="reboot">Reiniciar</button>
+  </div>
+
+  <div class="keys">
+    <b>Uso:</b> escribí con el teclado. <kbd>Enter</kbd> confirma un campo ·
+    <kbd>Backspace</kbd> corrige · los campos numéricos de largo fijo se confirman solos
+    al llenarse, igual que <code>ACCEPT</code> en RM/COBOL.<br>
+    Los socios son de muestra: el padrón real (<code>A0000001.DAT</code>) queda fuera del
+    repositorio por contener nombres y domicilios de personas.
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   1. TERMINAL 80x24 POR CELDAS
+   ============================================================ */
+const COLS = 80, ROWS = 24;
+const NORM = 0, REV = 1, LOW = 2, HIGH = 3, BLINK = 4;
+
+let buf, cl = 1, cp = 1;
+const scr  = document.getElementById('screen');
+const plab = document.getElementById('prog');
+
+function newBuf(){ buf = Array.from({length:ROWS}, () => Array.from({length:COLS}, () => ({c:' ', a:NORM}))); }
+
+/* DISPLAY texto LINE l POSITION p [attr]; l=0 -> misma linea, p=0 -> continua */
+function disp(text, line, pos, attr){
+  text = String(text);
+  attr = attr === undefined ? NORM : attr;
+  const L = (!line ? cl : line) - 1;
+  const P = (!pos  ? cp : pos)  - 1;
+  for (let i = 0; i < text.length; i++){
+    const c = P + i;
+    if (L >= 0 && L < ROWS && c >= 0 && c < COLS) buf[L][c] = {c:text[i], a:attr};
+  }
+  cl = L + 1; cp = P + 1 + text.length;
+}
+function fill(ch, size, line, pos, attr){ disp(ch.repeat(size), line, pos, attr); }
+function erase(){ newBuf(); cl = 1; cp = 1; }
+
+/* Marco anidado caracteristico de este sistema:
+   80 cols (1-23), 78 cols desde col 2, y opcionalmente 76 desde col 3. */
+function marco(triple){
+  erase();
+  for (let l = 1; l <= 23; l++) fill('\u2591', 80, l, 1);
+  const hasta = triple ? 22 : 23;
+  for (let l = 2; l <= hasta; l++) fill('\u2591', 78, l, 2);
+  if (triple) for (let l = 3; l <= 21; l++) fill('\u2591', 76, l, 3);
+}
+function encabezado(sub, col){
+  disp(' CUERPO BOMBEROS VOLUNTARIOS SAN CARLOS ', 2, col === undefined ? 10 : col, HIGH);
+  if (sub) disp('- ' + sub, 2, 0, NORM);
+}
+
+/* ---- render ---- */
+let input = null;
+function render(){
+  const t = buf.map(r => r.map(x => ({c:x.c, a:x.a, cur:false})));
+  if (input){
+    const shown = input.secure ? '*'.repeat(input.val.length) : input.val;
+    for (let i = 0; i < input.len; i++){
+      const c = input.pos - 1 + i, L = input.line - 1;
+      if (c < 0 || c >= COLS || L < 0 || L >= ROWS) continue;
+      t[L][c] = {c: shown[i] || '_', a: input.attr, cur:false};
+    }
+    const ci = input.pos - 1 + Math.min(input.val.length, input.len - 1);
+    if (ci >= 0 && ci < COLS) t[input.line-1][ci].cur = true;
+  }
+  const cls = {0:'', 1:'r', 2:'l', 3:'h', 4:'b'};
+  let out = '';
+  for (let r = 0; r < ROWS; r++){
+    let key = null, run = '';
+    const flush = () => {
+      if (!run) return;
+      const esc = run.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const k = key.split('|');
+      const cn = (k[1] === '1' ? 'cur' : cls[k[0]]);
+      out += cn ? `<span class="${cn}">${esc}</span>` : esc;
+      run = '';
+    };
+    for (let c = 0; c < COLS; c++){
+      const cell = t[r][c], k = cell.a + '|' + (cell.cur ? '1' : '0');
+      if (k !== key){ flush(); key = k; }
+      run += cell.c;
+    }
+    flush(); out += '\n';
+  }
+  scr.innerHTML = out;
+}
+
+/* ---- ACCEPT ---- */
+let epoch = 0;
+function accept(o){
+  const my = epoch;
+  return new Promise(res => {
+    input = {
+      line:o.line, pos:o.pos, len:o.len, type:o.type || 'X',
+      val: o.initial !== undefined ? String(o.initial) : '',
+      secure: !!o.secure, upper: o.upper !== false,
+      attr: o.attr === undefined ? NORM : o.attr,
+      resolve: v => { if (my === epoch) res(v); }
+    };
+    render();
+  });
+}
+function sleep(ms){ const my = epoch; return new Promise(r => setTimeout(() => { if (my===epoch) r(); }, ms)); }
+
+window.addEventListener('keydown', e => {
+  if (!input) return;
+  const k = e.key;
+  if (k === 'Backspace'){ input.val = input.val.slice(0,-1); e.preventDefault(); render(); return; }
+  if (k === 'Enter'){ e.preventDefault(); const i = input; input = null; render(); i.resolve(i.val); return; }
+  if (k.length !== 1) return;
+  e.preventDefault();
+  let ch = k;
+  if (input.type === '9'){ if (!/[0-9]/.test(ch)) return; }
+  else if (input.type === 'N'){ if (!/[0-9,.]/.test(ch)) return; ch = ch === '.' ? ',' : ch; }
+  else if (input.upper){ ch = ch.toUpperCase(); }          /* CONTROL "UPPER" */
+  if (input.val.length >= input.len) return;
+  input.val += ch;
+  render();
+  if (input.val.length >= input.len){ const i = input; input = null; render(); i.resolve(i.val); }
+});
+
+/* ---- formato (DECIMAL-POINT IS COMMA) ---- */
+const padR = (s,n) => String(s).padEnd(n).slice(0,n);
+const padL = (s,n) => String(s).padStart(n).slice(-n);
+const z    = (n,w) => String(Math.trunc(Math.abs(n))).padStart(w,'0');
+function num(v, w, d){
+  d = d === undefined ? 2 : d;
+  const s = Math.abs(v).toFixed(d).replace('.', ',');
+  return padL((v < 0 ? '-' : '') + s, w);
+}
+function stat(msg){
+  fill(' ', 80, 24, 1, REV);
+  disp(msg, 24, Math.max(1, Math.floor((80 - msg.length) / 2) + 1), REV);
+}
+function setProg(p){ plab.textContent = p; }
+
+async function errorArchivos(fs){
+  erase();
+  disp('ERROR DE ARCHIVOS', 5, 20, HIGH);
+  disp(' FILE STATUS INDEXADO: ', 10, 20);
+  disp(fs || '35', 10, 42, REV);
+  stat(' PRESIONE <ENTER> PARA CONTINUAR ');
+  render();
+  await accept({line:24, pos:60, len:1, attr:REV});
+}
+
+/* ============================================================
+   2. DATOS DE MUESTRA
+   (el padron real A0000001.DAT no se distribuye)
+   ============================================================ */
+const DB = {
+  socios: [
+    {nro:1,  nomb:'AUTOSERVICIO SAN CARLOS',      dom:'SAN MARTIN 1240',   loc:'SAN CARLOS CENTRO', cat:2},
+    {nro:2,  nomb:'FERRETERIA EL TORNILLO',       dom:'BELGRANO 455',      loc:'SAN CARLOS CENTRO', cat:1},
+    {nro:3,  nomb:'PANADERIA LA ESPIGA',          dom:'RIVADAVIA 78',      loc:'SAN CARLOS SUD',    cat:1},
+    {nro:4,  nomb:'CORRALON DEL CENTRO',          dom:'AV. SANTA FE 2100', loc:'SAN CARLOS CENTRO', cat:3},
+    {nro:5,  nomb:'FARMACIA SAN JOSE',            dom:'25 DE MAYO 310',    loc:'SAN CARLOS CENTRO', cat:2},
+    {nro:6,  nomb:'TALLER MECANICO GOMEZ',        dom:'LAS HERAS 990',     loc:'SAN CARLOS NORTE',  cat:1},
+    {nro:7,  nomb:'CARNICERIA LA TRADICION',      dom:'MITRE 615',         loc:'SAN CARLOS CENTRO', cat:1},
+    {nro:8,  nomb:'ACOPIO CEREALES DEL LITORAL',  dom:'RUTA 6 KM 12',      loc:'SAN CARLOS SUD',    cat:4},
+    {nro:9,  nomb:'LIBRERIA EL ESTUDIANTE',       dom:'SARMIENTO 140',     loc:'SAN CARLOS CENTRO', cat:1},
+    {nro:10, nomb:'FRIGORIFICO SAN CARLOS SRL',   dom:'AV. INDUSTRIAL 55', loc:'SAN CARLOS NORTE',  cat:4}
+  ],
+  /* A0000002.DAT: 4 categorias con su cuota mensual */
+  planes: [
+    {nro:1, plan:1, imp:10.00},
+    {nro:2, plan:2, imp:15.00},
+    {nro:3, plan:3, imp:20.00},
+    {nro:4, plan:4, imp:30.00}
+  ],
+  proximoSocio: 11
+};
+const buscarSoc  = n => DB.socios.find(s => s.nro === +n);
+const buscarPlan = c => DB.planes.find(p => p.nro === +c);
+
+/* ============================================================
+   3. MENUES
+   ============================================================ */
+function dibujarMenu(cfg){
+  marco(false);
+  encabezado(cfg.sub, cfg.hcol);
+  if (cfg.titulo) disp(cfg.titulo, 4, cfg.tcol, HIGH);
+  for (let l = cfg.panel[0]; l <= cfg.panel[1]; l++) fill('\u2591', 34, l, 23);
+  const w = 32;
+  let l = cfg.items0 - 1;
+  fill(' ', w, l, 24, REV);
+  cfg.items.forEach((it, i) => {
+    disp(padR(it, w), cfg.items0 + i*2, 24, REV);
+    fill(' ', w, cfg.items0 + 1 + i*2, 24, REV);
+  });
+  fill(' ', 29, 24, 1, REV);
+  disp('  INGRESE OPCION:    ', 24, 28, REV);
+  fill(' ', 34, 24, 47, REV);
+}
+
+function menu(nombre, cfg){
+  return async function(){
+    while (true){
+      setProg(nombre + '.CBL');
+      dibujarMenu(cfg);
+      if (cfg.extra) cfg.extra();
+      render();
+      let op;
+      do { op = parseInt(await accept({line:24, pos:46, len:1, type:'9', attr:REV}), 10); }
+      while (!(op >= 1 && op <= cfg.items.length));
+      const t = cfg.targets[op-1];
+      if (t === 'EXIT') return;
+      await (PROG[t] || (async () => { setProg(t + '.CBL'); await errorArchivos('35'); }))();
+    }
+  };
+}
+const PROG = {};
+
+/* MENU.CBL — principal. Muestra la fecha del sistema y la firma de la autora. */
+PROG.MENU = menu('MENU', {
+  sub:'Men\u00fa Principal', hcol:12, titulo:' SOCIOS COMERCIALES ', tcol:30,
+  panel:[9,19], items0:11,
+  items:[' 1) Comercios',' 2) Categor\u00edas',' 3) Emisi\u00f3n de Recibos',' 4) Sistema Operativo'],
+  targets:['MENU1','MENU2','MENU3','EXIT'],
+  extra: () => {
+    const d = new Date();
+    disp(' Fecha: ', 6, 60, LOW);
+    disp(z(d.getDate(),2), 6, 0); disp('/', 6, 0);
+    disp(z(d.getMonth()+1,2), 6, 0); disp('/', 6, 0);
+    disp(z(d.getFullYear() % 100, 2), 6, 0);
+    disp(' Vanina F.Chalita ', 23, 62, LOW);
+  }
+});
+
+PROG.MENU1 = menu('MENU1', {
+  sub:'Comercios', hcol:10, titulo:' SOCIOS COMERCIALES ', tcol:30,
+  panel:[7,19], items0:9,
+  items:[' 1) Altas',' 2) Bajas',' 3) Modificaciones',' 4) Listados',' 5) Men\u00fa Principal'],
+  targets:['ALTASOC','BAJASOC','MODISOC','LISTASOC','EXIT']
+});
+
+PROG.MENU2 = menu('MENU2', {
+  sub:'Categor\u00edas', hcol:10, titulo:' Planes de Socios Comerciantes ', tcol:25,
+  panel:[8,18], items0:10,
+  items:[' 1) Altas',' 2) Bajas',' 3) Modificaciones',' 4) Men\u00fa Principal'],
+  targets:['ALTAPLAN','BAJAPLAN','MODIPLAN','EXIT']
+});
+
+PROG.LISTASOC = menu('LISTASOC', {
+  sub:'Listados', hcol:10, titulo:' Socios Comerciales - Listados ', tcol:25,
+  panel:[9,17], items0:11,
+  items:[' 1) Num\u00e9rico',' 2) Alfab\u00e9tico',' 3) Men\u00fa Anterior'],
+  targets:['LISTSOCN','LISTSOCA','EXIT']
+});
+
+/* ============================================================
+   4. RUTINAS COMPARTIDAS
+   ============================================================ */
+async function rutResp(pos){
+  let r;
+  do { r = (await accept({line:24, pos:pos||40, len:1})).toUpperCase(); } while (r !== 'S' && r !== 'N');
+  return r;
+}
+async function confirma(){
+  fill(' ', 24, 24, 1, REV);
+  disp('CONFIRMA <S/N>      ', 24, 24, REV);
+  fill(' ', 41, 24, 40, REV);
+  render();
+  return await rutResp(40);
+}
+async function continuar(txt){
+  fill(' ', 6, 24, 1, REV);
+  disp(txt || 'DESEA CONTINUAR INGRESANDO <S/N> ', 24, 7, REV);
+  fill(' ', 41, 24, 40, REV);
+  render();
+  return await rutResp(40);
+}
+function prompt24(msg){
+  fill(' ', 80, 24, 1, REV);
+  disp(msg, 24, Math.max(1, Math.floor((80 - msg.length)/2) + 1), REV);
+}
+async function grabando(msg){ stat(msg); render(); await sleep(650); }
+
+/* Ficha de comercio: el mismo layout lo usan ALTASOC, BAJASOC y MODISOC */
+function fichaSocio(sub){
+  marco(true);
+  encabezado(sub, 10);
+  [['* NRO DE COMERCIO.:', 7], ['* NOMBRE..........:', 9], ['* DOMICILIO.......:', 11],
+   ['* LOCALIDAD.......:', 13], ['* CATEGORIA.......:', 15]]
+    .forEach(([t,l]) => { disp(t, l, 15, LOW); fill(' ', 30, l, 35); });
+}
+function pintarSocio(s){
+  disp(padL(z(s.nro,5), 5), 7, 35, HIGH);
+  disp(padR(s.nomb, 30), 9, 35);
+  disp(padR(s.dom, 25), 11, 35);
+  disp(padR(s.loc, 20), 13, 35);
+  disp(z(s.cat, 2), 15, 35);
+  const p = buscarPlan(s.cat);
+  if (p) disp('   Cuota: $ ' + num(p.imp, 8), 15, 42, LOW);
+}
+
+/* ============================================================
+   5. ALTASOC.CBL — ALTA DE COMERCIOS
+   ============================================================ */
+PROG.ALTASOC = async function(){
+  setProg('ALTASOC.CBL');
+  while (true){
+    const s = {nro: DB.proximoSocio};
+    fichaSocio('Alta de Comercios');
+    disp(padL(z(s.nro,5), 5), 7, 35, HIGH);
+    render();
+
+    prompt24(' Ingrese Nombre del Comercio '); render();
+    s.nomb = await accept({line:9, pos:35, len:30});
+    disp(padR(s.nomb,30), 9, 35); render();
+
+    prompt24(' Ingrese Domicilio '); render();
+    s.dom = await accept({line:11, pos:35, len:25, upper:false});
+    disp(padR(s.dom,25), 11, 35); render();
+
+    prompt24(' Ingrese Localidad '); render();
+    s.loc = await accept({line:13, pos:35, len:20});
+    disp(padR(s.loc,20), 13, 35); render();
+
+    /* 10D. IF NOT (CAT = 1 OR 2 OR 3 OR 4) GO 10D. */
+    prompt24(' Ingrese Categor\u00eda '); render();
+    do { s.cat = parseInt(await accept({line:15, pos:35, len:2, type:'9'}), 10); }
+    while (!(s.cat >= 1 && s.cat <= 4));
+    disp(z(s.cat,2), 15, 35);
+    const p = buscarPlan(s.cat);
+    if (p) disp('   Cuota: $ ' + num(p.imp, 8), 15, 42, LOW);
+    render();
+
+    if (await confirma() === 'S'){
+      DB.socios.push(s); DB.proximoSocio++;
+      await grabando(' GRABANDO REGISTRO EN A0000001.DAT ');
+    }
+    if (await continuar() === 'N') return;
+  }
+};
+
+/* ============================================================
+   6. MODISOC.CBL — MODIFICACION (ACCEPT ... UPDATE)
+   ============================================================ */
+PROG.MODISOC = async function(){
+  setProg('MODISOC.CBL');
+  while (true){
+    fichaSocio('Modificaciones de Comercios');
+    prompt24(' Ingrese N\u00famero de Comercio '); render();
+    const s = buscarSoc(await accept({line:7, pos:35, len:5, type:'9'}));
+    if (!s){ stat(' COMERCIO INEXISTENTE '); render(); await sleep(1100); continue; }
+    pintarSocio(s); render();
+
+    prompt24(' Ingrese Nombre del Comercio '); render();
+    const nomb = await accept({line:9, pos:35, len:30, initial:s.nomb.trim()});
+    disp(padR(nomb,30), 9, 35); render();
+    prompt24(' Ingrese Domicilio '); render();
+    const dom = await accept({line:11, pos:35, len:25, initial:s.dom.trim(), upper:false});
+    disp(padR(dom,25), 11, 35); render();
+    prompt24(' Ingrese Localidad '); render();
+    const loc = await accept({line:13, pos:35, len:20, initial:s.loc.trim()});
+    disp(padR(loc,20), 13, 35); render();
+
+    /* Ojo: RUT-MODI valida 1..3, mientras el alta acepta 1..4. Bug del original. */
+    prompt24(' Ingrese Categor\u00eda '); render();
+    let cat;
+    do { cat = parseInt(await accept({line:15, pos:35, len:2, type:'9', initial:z(s.cat,2)}), 10); }
+    while (!(cat >= 1 && cat <= 3));
+    disp(z(cat,2), 15, 35); render();
+
+    if (await confirma() === 'S'){
+      Object.assign(s, {nomb, dom, loc, cat});
+      await grabando(' REESCRIBIENDO REGISTRO (REWRITE) ');
+    }
+    if (await continuar('DESEA CONTINUAR MODIFICANDO <S/N> ') === 'N') return;
+  }
+};
+
+/* ============================================================
+   7. BAJASOC.CBL — BAJA DE COMERCIOS
+   ============================================================ */
+PROG.BAJASOC = async function(){
+  setProg('BAJASOC.CBL');
+  while (true){
+    fichaSocio('Baja de Comercios');
+    prompt24(' Ingrese N\u00famero de Comercio '); render();
+    const n = await accept({line:7, pos:35, len:5, type:'9'});
+    const s = buscarSoc(n);
+    if (!s){ stat(' COMERCIO INEXISTENTE '); render(); await sleep(1100); continue; }
+    pintarSocio(s); render();
+
+    if (await confirma() === 'S'){
+      DB.socios = DB.socios.filter(x => x !== s);
+      await grabando(' ELIMINANDO REGISTRO (DELETE) ');
+    }
+    if (await continuar('DESEA VOLVER A DAR DE BAJA <S/N> ') === 'N') return;
+  }
+};
+
+/* ============================================================
+   8. ALTAPLAN / MODIPLAN / BAJAPLAN — CATEGORIAS Y CUOTAS
+   ============================================================ */
+function fichaPlan(sub){
+  marco(true);
+  encabezado(sub, 10);
+  disp(' * NUMERO DE CATEG.:', 8,  16, LOW); fill(' ', 30, 8,  36);
+  disp(' * TIPO DE CATEG...:', 10, 16, LOW); fill(' ', 30, 10, 36);
+  disp(' * IMPORTE.........:', 12, 16, LOW); fill(' ', 30, 12, 36);
+}
+PROG.ALTAPLAN = async function(){
+  setProg('ALTAPLAN.CBL');
+  while (true){
+    const nro = DB.planes.length + 1;
+    fichaPlan('Alta de Categor\u00edas');
+    disp(z(nro,2), 8, 37, HIGH);
+    render();
+    prompt24(' Ingrese Tipo de Categor\u00eda '); render();
+    const plan = await accept({line:10, pos:37, len:2, type:'9'});
+    disp(z(plan,2), 10, 37); render();
+    prompt24(' Ingrese Importe '); render();
+    const imp = parseFloat((await accept({line:12, pos:37, len:7, type:'N'}) || '0').replace(',','.')) || 0;
+    disp(num(imp, 9), 12, 37); render();
+
+    if (await confirma() === 'S'){
+      DB.planes.push({nro, plan:+plan, imp});
+      await grabando(' GRABANDO REGISTRO EN A0000002.DAT ');
+    }
+    if (await continuar() === 'N') return;
+  }
+};
+PROG.MODIPLAN = async function(){
+  setProg('MODIPLAN.CBL');
+  while (true){
+    fichaPlan('Modificaciones de Planes');
+    prompt24(' Ingrese N\u00famero de Categor\u00eda '); render();
+    const p = buscarPlan(await accept({line:8, pos:37, len:2, type:'9'}));
+    if (!p){ stat(' CATEGORIA INEXISTENTE '); render(); await sleep(1100); continue; }
+    disp(z(p.nro,2), 8, 37, HIGH); disp(z(p.plan,2), 10, 37); disp(num(p.imp,9), 12, 37);
+    render();
+    prompt24(' Ingrese Importe '); render();
+    const imp = parseFloat((await accept({line:12, pos:37, len:7, type:'N',
+                  initial: p.imp.toFixed(2).replace('.',',')}) || '0').replace(',','.')) || 0;
+    disp(num(imp, 9), 12, 37); render();
+    if (await confirma() === 'S'){ p.imp = imp; await grabando(' REESCRIBIENDO REGISTRO (REWRITE) '); }
+    if (await continuar('DESEA CONTINUAR MODIFICANDO <S/N> ') === 'N') return;
+  }
+};
+PROG.BAJAPLAN = async function(){
+  setProg('BAJAPLAN.CBL');
+  while (true){
+    fichaPlan('Baja de Planes');
+    prompt24(' Ingrese N\u00famero de Categor\u00eda '); render();
+    const p = buscarPlan(await accept({line:8, pos:37, len:2, type:'9'}));
+    if (!p){ stat(' CATEGORIA INEXISTENTE '); render(); await sleep(1100); continue; }
+    disp(z(p.nro,2), 8, 37, HIGH); disp(z(p.plan,2), 10, 37); disp(num(p.imp,9), 12, 37);
+    render();
+    if (await confirma() === 'S'){
+      DB.planes = DB.planes.filter(x => x !== p);
+      await grabando(' ELIMINANDO REGISTRO (DELETE) ');
+    }
+    if (await continuar('DESEA VOLVER A DAR DE BAJA <S/N> ') === 'N') return;
+  }
+};
+
+/* ============================================================
+   9. LISTSOCN / LISTSOCA — LISTADOS POR IMPRESORA
+   ============================================================ */
+async function listado(nombre, titulo, orden){
+  setProg(nombre + '.CBL');
+  const lista = DB.socios.slice().sort(orden);
+  erase();
+  const d = new Date();
+  disp('CUERPO BOMBEROS VOLUNTARIOS DE SAN CARLOS', 1, 20, HIGH);
+  disp('Fecha: ' + z(d.getDate(),2)+'/'+z(d.getMonth()+1,2)+'/'+z(d.getFullYear()%100,2), 2, 3, LOW);
+  disp('Hora: ' + z(d.getHours(),2)+':'+z(d.getMinutes(),2), 2, 30, LOW);
+  disp('Pag: 001', 2, 66, LOW);
+  disp(titulo, 3, Math.floor((80 - titulo.length)/2) + 1, HIGH);
+  disp('~'.repeat(76), 4, 3);
+  disp('NRO', 5, 3, LOW); disp('NOMBRE', 5, 10, LOW);
+  disp('DOMICILIO', 5, 42, LOW); disp('LOC.', 5, 64, LOW); disp('CAT', 5, 74, LOW);
+  disp('~'.repeat(76), 6, 3);
+  lista.slice(0, 14).forEach((s, i) => {
+    disp(z(s.nro,4),        7+i, 3);
+    disp(padR(s.nomb, 30),  7+i, 10);
+    disp(padR(s.dom, 20),   7+i, 42);
+    disp(padR(s.loc.replace('SAN CARLOS ',''), 8), 7+i, 64);
+    disp(z(s.cat,2),        7+i, 75);
+  });
+  disp('~'.repeat(76), 22, 3);
+  disp('Total de Socios: ' + lista.length, 23, 3, HIGH);
+  stat(' IMPRIMIENDO EN PRINTER ...  <ENTER> PARA CONTINUAR ');
+  render();
+  await accept({line:24, pos:74, len:1, attr:REV});
+
+  fill(' ', 16, 24, 1, REV);
+  disp('DESEA VOLVER A LISTAR? S/N :   ', 24, 0, REV);
+  fill(' ', 33, 24, 0, REV);
+  render();
+  if (await rutResp(45) === 'S') await listado(nombre, titulo, orden);
+}
+/* El original de LISTSOCN imprime el encabezado del sistema de ambulancia:
+   quedo copiado del proyecto hermano y nunca se corrigio. Se replica tal cual. */
+PROG.LISTSOCN = () => listado('LISTSOCN', 'Socios del Servicio de Ambulancia', (a,b) => a.nro - b.nro);
+PROG.LISTSOCA = () => listado('LISTSOCA', 'Socios Comerciales - Listado Alfab\u00e9tico',
+                              (a,b) => a.nomb.localeCompare(b.nomb));
+
+/* ============================================================
+   10. MENU3.CBL — EMISION DE RECIBOS DE CUOTA
+   ============================================================ */
+const MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO',
+               'AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+
+PROG.MENU3 = async function(){
+  setProg('MENU3.CBL');
+  while (true){
+    marco(true);
+    encabezado('Impresi\u00f3n de Recibos', 9);
+    disp('INGRESE RANGO A LISTAR', 7, 29, HIGH);
+    disp('Mes a Liquidar ', 10, 5, LOW);  disp('..........', 10, 35);
+    disp('A\u00f1o a Liquidar ', 12, 5, LOW); disp('....', 12, 35);
+    disp('N\u00famero Desde - Hasta ', 16, 5, LOW); disp('..... al .....', 16, 35);
+    render();
+
+    let mes;
+    do { mes = (await accept({line:10, pos:35, len:10})).trim(); } while (!mes);
+    disp(padR(mes, 10), 10, 35); render();
+    let ano;
+    do { ano = (await accept({line:12, pos:35, len:4, type:'9'})).trim(); } while (!ano);
+    disp(padR(ano, 4), 12, 35); render();
+
+    let desde, hasta;
+    do {
+      desde = parseInt(await accept({line:16, pos:35, len:5, type:'9'}), 10) || 0;
+      disp(z(desde,5), 16, 35); render();
+      hasta = parseInt(await accept({line:16, pos:44, len:5, type:'9'}), 10) || 0;
+      disp(z(hasta,5), 16, 44); render();
+    } while (desde > hasta);                                  /* IF DESDE GREATER HASTA GO 7DH */
+
+    prompt24(' SON CORRECTOS LOS DATOS INGRESADOS <S/N>'); render();
+    if (await rutResp(43) === 'N') continue;
+
+    const sel = DB.socios.filter(s => s.nro >= desde && s.nro <= hasta).sort((a,b) => a.nro - b.nro);
+
+    if (!sel.length){                                          /* 1IN. sin registros */
+      erase();
+      ['* * * * * * * * * * * * * * * * * *','*                                 *',
+       '*       NO HAY REGISTROS EN       *','*       RANGO  ESPECIFICADO       *',
+       '*                                 *','* * * * * * * * * * * * * * * * * *']
+        .forEach((t,i) => disp(t, 5+i, 23, HIGH));
+      render(); await sleep(1800);
+    } else {
+      stat(' IMPRIMIENDO RECIBOS EN PRINTER ... '); render(); await sleep(700);
+
+      /* Los recibos salen de a dos por hoja: original y duplicado. */
+      let idx = 0, tot = {}, acum = 0;
+      while (idx < sel.length){
+        erase();
+        disp('RECIBOS CUOTA SOCIOS COMERCIANTES', 1, 24, HIGH);
+        disp('FECHA: ' + padR(mes,10) + ' - ' + ano, 2, 24, LOW);
+        for (let k = 0; k < 2 && idx < sel.length; k++, idx++){
+          const s = sel[idx], p = buscarPlan(s.cat), imp = p ? p.imp : 0;
+          tot[s.cat] = (tot[s.cat] || 0) + 1; acum += imp;
+          const base = 4 + k*9;
+          disp('_'.repeat(74), base, 3, LOW);
+          disp('CUERPO BOMBEROS VOLUNTARIOS', base+1, 5, HIGH);
+          disp('DE SAN CARLOS',               base+2, 5, HIGH);
+          disp('Nro:' + z(s.nro,4),           base+1, 55);
+          disp('Nomb: ' + padR(s.nomb,30),    base+3, 5);
+          disp('Dom: '  + padR(s.dom,25),     base+4, 5);
+          disp('Loc: '  + padR(s.loc,20),     base+5, 5);
+          disp('Cat: `' + z(s.cat,2) + "'",   base+6, 5);
+          disp('Importe: $ ' + num(imp, 9),   base+6, 40, HIGH);
+          disp(padR(mes,10) + ' - ' + ano,    base+7, 40, LOW);
+        }
+        stat(' <ENTER> SIGUIENTE HOJA   (' + idx + '/' + sel.length + ') ');
+        render();
+        await accept({line:24, pos:74, len:1, attr:REV});
+      }
+
+      /* RESUMEN final */
+      erase();
+      disp('RESUMEN:', 3, 5, HIGH); disp('~~~~~~~~', 4, 5, LOW);
+      let l = 6;
+      Object.keys(tot).sort().forEach(c => {
+        disp('Total de Socios Categor\u00eda ' + c + ' :  ' + padL(tot[c], 4), l++, 5);
+      });
+      l++;
+      disp('Total General de Socios: ' + padL(sel.length, 4), l++, 5, HIGH);
+      disp('Importe Total de Cuotas: $ ' + num(acum, 10), l++, 5, HIGH);
+      stat(' <ENTER> PARA CONTINUAR ');
+      render();
+      await accept({line:24, pos:60, len:1, attr:REV});
+    }
+
+    fill(' ', 16, 24, 1, REV);
+    disp('DESEA VOLVER A LISTAR? S/N :   ', 24, 0, REV);
+    fill(' ', 33, 24, 0, REV);
+    render();
+    if (await rutResp(45) === 'N') return;
+  }
+};
+
+/* ============================================================
+   11. CLAVE.CBL + arranque DOS
+   ============================================================ */
+PROG.CLAVE = async function(){
+  setProg('CLAVE.CBL');
+  while (true){
+    marco(false);
+    encabezado('Acceso al Sistema', 12);
+    for (let l = 10; l <= 14; l++) fill('\u2591', 40, l, 22);
+    fill(' ', 37, 11, 24);
+    disp('  INGRESE CLAVE DE ACCESO:           ', 12, 24);
+    fill(' ', 37, 13, 24);
+    disp(' Vanina F.Chalita ', 23, 62, LOW);
+    render();
+    const k = await accept({line:12, pos:52, len:6, secure:true});
+    if (k === '317495'){ await PROG.MENU(); return; }
+  }
+};
+
+async function boot(){
+  const my = epoch;
+  erase();
+  const lines = [['C:\\>', 'CD COMERCIO'], ['C:\\COMERCIO>', 'RUNCOBOL CLAVE K']];
+  let row = 1;
+  for (const [pr, cmd] of lines){
+    disp(pr, row, 1); render();
+    for (let i = 1; i <= cmd.length; i++){
+      if (my !== epoch) return;
+      disp(cmd.slice(0, i), row, pr.length + 1);
+      disp('\u2588', row, pr.length + 1 + i);
+      render();
+      await sleep(45);
+    }
+    disp(' ', row, pr.length + 1 + cmd.length);
+    render(); row += 2; await sleep(320);
+  }
+  disp('RM/COBOL-85 Runtime System   Version 4.10I   for 8086 DOS', row, 1, LOW); row++;
+  disp('Copyright (C) 1985-1991 by Ryan-McFarland Corporation', row, 1, LOW);
+  render();
+  await sleep(1100);
+  await PROG.CLAVE();
+  erase();
+  disp('C:\\COMERCIO>', 1, 1); disp('\u2588', 1, 13);
+  setProg('COMMAND.COM');
+  render();
+}
+
+document.getElementById('phos').addEventListener('change', e => {
+  document.documentElement.style.setProperty('--fg', e.target.value);
+});
+document.getElementById('reboot').addEventListener('click', () => { epoch++; input = null; boot(); });
+
+newBuf(); render(); boot();
+</script>
+</body>
+</html>

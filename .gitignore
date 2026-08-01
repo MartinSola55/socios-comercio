@@ -1,0 +1,69 @@
+# ============================================================
+#  Socios Comerciales — archivos que NO deben subirse
+# ============================================================
+
+# ── 1. DATOS PERSONALES — lo mas importante de este archivo ──
+# DATOS/A0000001.DAT es el padron REAL de socios comerciales del
+# Cuerpo de Bomberos Voluntarios de San Carlos al 19/11/2001:
+# razon social, domicilio, localidad y categoria de cada socio.
+# Son datos de personas y comercios identificables. NO se publica.
+#
+# DATOS/A0000002.DAT es la tabla de categorias y cuotas. No tiene
+# datos personales, pero es un archivo indexado binario ilegible
+# sin el runtime, asi que tampoco aporta nada publicarlo.
+#
+# La regla es amplia a proposito: cualquier .DAT queda afuera.
+*.DAT
+*.dat
+*.IDX
+*.idx
+DATOS/
+
+# ── 2. Binarios propietarios de RM/COBOL ────────────────────
+# Compilador y runtime (C) 1985-1991 Ryan-McFarland Corporation.
+# Linaje: Ryan-McFarland -> Liant -> Micro Focus -> Rocket Software.
+# RM/COBOL sigue siendo software comercial con licencia paga, no es
+# abandonware: redistribuirlo en un repositorio publico es
+# infraccion de copyright.
+#
+# Los patrones NO llevan ruta a proposito: si estos binarios se
+# copian a otra carpeta (por ejemplo al armar un directorio de
+# ejecucion), tienen que seguir quedando afuera igual.
+RMCOBOL.EXE
+RMCOBOL.OVY
+RUNCOBOL.EXE
+
+# Utilidades DOS de terceros (1987-1988), licencia desconocida.
+# ASK.EXE la usa CO.BAT para los prompts de compilacion.
+ASK.EXE
+LK.COM
+
+# CHKLIST.MS es el archivo de checksums que dejaba Microsoft
+# Anti-Virus (MSAV) de MS-DOS 6.x. Basura de la epoca, no es fuente.
+CHKLIST.MS
+chklist.ms
+
+# NOTA: RM/CO.BAT y MENU.BAT SI se versionan. Son los scripts
+# propios del sistema: MENU.BAT es el lanzador (CD\COMERCIO +
+# RUNCOBOL CLAVE) y CO.BAT el ciclo de compilacion.
+
+
+# ── 4. Salida del compilador ────────────────────────────────
+# CO.BAT hace `rmcobol %1 > err`, dejando un archivo suelto `err`.
+err
+*.LST
+*.lst
+
+# Los .COB (objetos RM/COBOL compilados) SI se versionan a
+# proposito: fechan el sistema y estan agrupados en OBJ/.
+# Para un repo solo-fuentes, descomenta la linea siguiente:
+# OBJ/
+
+
+# ── 5. Basura del sistema operativo ─────────────────────────
+Thumbs.db
+desktop.ini
+.DS_Store
+*~
+*.bak
+*.tmp
